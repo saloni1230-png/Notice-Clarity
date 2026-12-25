@@ -30,14 +30,14 @@ It does not replace legal judgment. It makes review faster and auditable, so the
 
 ## What makes it different
 
-| | Typical "AI document" tools | Notice Clarity |
-|---|---|---|
-| Facts | Generated and paraphrased | Extracted and verified against exact source text |
-| No AI key | Unusable | Still extracts issuer, references, amounts and dates, and answers factual questions |
-| Risky interpretations | Stated confidently | Withheld, with an extractive fallback and a review flag |
-| Legal sources | Recalled from model memory | Only approved, versioned snapshots with effective dates |
-| Traceability | Hard to check | Highlighted on the page image, word by word |
-| Operations | Demo-grade | Durable queues, retries, dead letters, budgets, audit trail |
+|                       | Typical "AI document" tools | Notice Clarity                                                                      |
+| --------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| Facts                 | Generated and paraphrased   | Extracted and verified against exact source text                                    |
+| No AI key             | Unusable                    | Still extracts issuer, references, amounts and dates, and answers factual questions |
+| Risky interpretations | Stated confidently          | Withheld, with an extractive fallback and a review flag                             |
+| Legal sources         | Recalled from model memory  | Only approved, versioned snapshots with effective dates                             |
+| Traceability          | Hard to check               | Highlighted on the page image, word by word                                         |
+| Operations            | Demo-grade                  | Durable queues, retries, dead letters, budgets, audit trail                         |
 
 ## How it works
 
@@ -107,10 +107,10 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1          # Windows
 
 The script copies `.env.example` to `.env` if needed and runs `docker compose up --build -d`.
 
-| Service | URL |
-|---|---|
-| App | http://localhost:65030 |
-| Mailpit (optional email-flow testing) | http://localhost:8025 |
+| Service                               | URL                    |
+| ------------------------------------- | ---------------------- |
+| App                                   | http://localhost:65030 |
+| Mailpit (optional email-flow testing) | http://localhost:8025  |
 
 1. Register with an email and a password of **12+ characters**. Development mode skips email verification.
 2. Upload a PDF, PNG or JPEG, or use the synthetic example in the UI.
@@ -162,36 +162,36 @@ On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`.
 
 All settings are environment variables with the `NS_` prefix (see `notice/config.py` and `.env.example`). Common ones:
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `NS_ENVIRONMENT` | `development` | `production` enforces core security controls at startup |
-| `NS_DATABASE_URL` | local Postgres | Must use the `postgresql+psycopg://` driver |
-| `NS_SECRET` | dev placeholder | 64+ random characters in production; rotating it logs everyone out |
-| `NS_PUBLIC_URL` | `http://localhost:8000` | Public base URL |
-| `NS_STORAGE` | `local` | `local` or `s3` (with `NS_S3_BUCKET`, `NS_S3_KMS_KEY`, `NS_S3_REGION`) |
-| `NS_EMBEDDED_WORKER` | `false` | Run workers inside the API process |
-| `NS_REQUIRE_EMAIL_VERIFICATION` | `true` | Disabled only in local development |
-| `NS_MAX_UPLOAD_MB` / `NS_MAX_PAGES` | `20` / `80` | Upload limits |
-| `NS_MAX_DOCUMENTS_PER_DAY` | `30` | Per-organization upload limit |
-| `NS_ORG_DAILY_TOKENS` / `NS_ORG_DAILY_COST_USD` | `80000` / `3.0` | Per-organization AI budget |
-| `NS_ORG_AI_CONCURRENCY` | `2` | Concurrent AI calls per organization |
-| `NS_SCANNER_HOST` | empty | ClamAV host; empty disables scanning (synthetic dev only) |
-| `NS_SMTP_HOST` / `NS_SMTP_PORT` | `mailpit` / `1025` | Mail relay |
-| `NS_METRICS_TOKEN` | empty | Protects `/metrics` |
+| Variable                                        | Default                 | Purpose                                                                |
+| ----------------------------------------------- | ----------------------- | ---------------------------------------------------------------------- |
+| `NS_ENVIRONMENT`                                | `development`           | `production` enforces core security controls at startup                |
+| `NS_DATABASE_URL`                               | local Postgres          | Must use the `postgresql+psycopg://` driver                            |
+| `NS_SECRET`                                     | dev placeholder         | 64+ random characters in production; rotating it logs everyone out     |
+| `NS_PUBLIC_URL`                                 | `http://localhost:8000` | Public base URL                                                        |
+| `NS_STORAGE`                                    | `local`                 | `local` or `s3` (with `NS_S3_BUCKET`, `NS_S3_KMS_KEY`, `NS_S3_REGION`) |
+| `NS_EMBEDDED_WORKER`                            | `false`                 | Run workers inside the API process                                     |
+| `NS_REQUIRE_EMAIL_VERIFICATION`                 | `true`                  | Disabled only in local development                                     |
+| `NS_MAX_UPLOAD_MB` / `NS_MAX_PAGES`             | `20` / `80`             | Upload limits                                                          |
+| `NS_MAX_DOCUMENTS_PER_DAY`                      | `30`                    | Per-organization upload limit                                          |
+| `NS_ORG_DAILY_TOKENS` / `NS_ORG_DAILY_COST_USD` | `80000` / `3.0`         | Per-organization AI budget                                             |
+| `NS_ORG_AI_CONCURRENCY`                         | `2`                     | Concurrent AI calls per organization                                   |
+| `NS_SCANNER_HOST`                               | empty                   | ClamAV host; empty disables scanning (synthetic dev only)              |
+| `NS_SMTP_HOST` / `NS_SMTP_PORT`                 | `mailpit` / `1025`      | Mail relay                                                             |
+| `NS_METRICS_TOKEN`                              | empty                   | Protects `/metrics`                                                    |
 
 ## API
 
 The OpenAPI schema is served at `/api/openapi.json` outside production (there is no Swagger UI; it is disabled in the app and the schema is turned off in production).
 
-| Area | Endpoints |
-|---|---|
-| Health | `GET /health/live` · `GET /health/ready` · `GET /metrics` |
-| Auth | `POST /api/auth/register`, `login`, `logout`, `verify`, `resend`, `recover`, `reset` · `GET /api/auth/sessions` |
-| Cases | `GET, POST /api/cases` · `GET, DELETE /api/cases/{id}` · `POST …/reprocess` · `GET …/export` |
-| Evidence | `GET …/pages/{n}` · `GET …/pages/{n}/image` · `PATCH …/context` |
-| Q&A and actions | `POST …/questions` · `POST, PATCH …/actions` · `POST …/review` |
-| Sources | `GET /api/sources` |
-| Organization | `GET, POST, DELETE /api/org/members` · `GET /api/org/audit` |
+| Area            | Endpoints                                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| Health          | `GET /health/live` · `GET /health/ready` · `GET /metrics`                                                       |
+| Auth            | `POST /api/auth/register`, `login`, `logout`, `verify`, `resend`, `recover`, `reset` · `GET /api/auth/sessions` |
+| Cases           | `GET, POST /api/cases` · `GET, DELETE /api/cases/{id}` · `POST …/reprocess` · `GET …/export`                    |
+| Evidence        | `GET …/pages/{n}` · `GET …/pages/{n}/image` · `PATCH …/context`                                                 |
+| Q&A and actions | `POST …/questions` · `POST, PATCH …/actions` · `POST …/review`                                                  |
+| Sources         | `GET /api/sources`                                                                                              |
+| Organization    | `GET, POST, DELETE /api/org/members` · `GET /api/org/audit`                                                     |
 
 Long-running work (upload, reprocess, questions, deletion) returns `202 Accepted` and is completed by the workers.
 
@@ -263,21 +263,22 @@ Last recorded results (`verification.json`, 2026-10-20): 108 backend tests passe
 
 ## Troubleshooting
 
-| Symptom | Likely cause and fix |
-|---|---|
-| Uploads fail right after first start | ClamAV is still downloading signatures. Check `docker compose logs -f clamav`. |
-| `docker compose` fails immediately | Docker is not running, or it is set to Windows containers. Start Docker and switch to Linux containers. |
-| Port `65030` or `8025` already in use | Stop the other process, or change the published port in `compose.yaml`. |
-| Registration works but no verification email | Development skips verification. For the email flow, open Mailpit at `localhost:8025`. |
-| OCR test skipped | Tesseract with `eng` data is not installed (local Python runs only). |
-| Q&A shows excerpts, not interpretations | AI is not configured, or a claim failed verification. This is by design. |
-| API refuses to start in production | A required control is missing (secret, S3/KMS, scanner, SMTP, metrics token). Read the startup error. |
+| Symptom                                      | Likely cause and fix                                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Uploads fail right after first start         | ClamAV is still downloading signatures. Check `docker compose logs -f clamav`.                          |
+| `docker compose` fails immediately           | Docker is not running, or it is set to Windows containers. Start Docker and switch to Linux containers. |
+| Port `65030` or `8025` already in use        | Stop the other process, or change the published port in `compose.yaml`.                                 |
+| Registration works but no verification email | Development skips verification. For the email flow, open Mailpit at `localhost:8025`.                   |
+| OCR test skipped                             | Tesseract with `eng` data is not installed (local Python runs only).                                    |
+| Q&A shows excerpts, not interpretations      | AI is not configured, or a claim failed verification. This is by design.                                |
+| API refuses to start in production           | A required control is missing (secret, S3/KMS, scanner, SMTP, metrics token). Read the startup error.   |
 
 ## Honest status
 
 **State:** implemented and locally tested; public production deployment not yet verified. Details are in [`verification.json`](verification.json).
 
 **Still to validate before real-world use**
+
 - Docker image build and run on a Linux CI host
 - Real OCR on representative noisy scans
 - Live AI, embedding, SMTP, S3/KMS and ClamAV integrations (mocked in tests)
@@ -285,6 +286,7 @@ Last recorded results (`verification.json`, 2026-10-20): 108 backend tests passe
 - External penetration testing, capacity testing, and backup and restore drills
 
 **By design, it does not**
+
 - give legal advice, file replies, make payments or calculate limitation periods
 - offer per-case private sharing (all members of an organization see its active cases)
 - provide a tamper-proof audit log (it is an application table, not immutable against DB administrators)
@@ -299,7 +301,7 @@ To report a vulnerability, please use GitHub's private security advisory feature
 
 ## Licensing and notices
 
-This repository does not yet declare a license for its own code. Third-party components have their own terms; read [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) before distributing an image or binary. In particular, **PyMuPDF / MuPDF is AGPL or commercially licensed**.
+The code in this repository is released under the [MIT License](LICENSE). Third-party components have their own terms; read [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) before distributing an image or binary. In particular, **PyMuPDF / MuPDF is AGPL or commercially licensed**.
 
 Official portal content remains attributable to its authority. A source snapshot's approval is an operator review, not government endorsement of Notice Clarity.
 
@@ -307,6 +309,6 @@ Official portal content remains attributable to its authority. A source snapshot
 
 <div align="center">
 
-*Notice Clarity helps you read notices. It is not a substitute for professional legal advice.*
+_Notice Clarity helps you read notices. It is not a substitute for professional legal advice._
 
 </div>
