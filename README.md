@@ -21,6 +21,10 @@ An English-only evidence workspace that turns messy notices into traceable facts
 
 ---
 
+![Notice Clarity showing extracted facts beside the highlighted notice](docs/images/workspace.png)
+
+<p align="center"><em>Every fact links back to its place on the page. Synthetic sample notice.</em></p>
+
 ## The problem
 
 A notice arrives as a blurry scan, a screenshot, or a 40-page PDF. The deadline is buried on page 7, the reference number must be quoted exactly, and the amount must not be misread. Most tools either dump raw text on you or ask you to trust a chatbot's paraphrase.
@@ -140,29 +144,63 @@ Set `NS_EMBEDDED_WORKER=true` and start with `python -m notice.serve --migrate`.
 
 ## How it works
 
+### 1. From upload to result
+
 ```mermaid
-flowchart LR
-    A[Upload PDF or image] --> B[Validate and virus scan]
-    B --> C[Text extraction]
-    B --> D[OCR]
-    C --> E[Typed facts]
-    D --> E
-    E --> F[Evidence verifier]
-    F --> G[Passage index]
-    G --> H[Optional structured AI]
-    H --> I[Support verification]
-    I -->|supported| J[Sourced summary, checklist, Q and A]
-    I -->|unsupported| K[Withheld: exact excerpts only]
-    F --> J
-    J --> L[Professional review and audit trail]
+flowchart TD
+    U["PDF, PNG or JPEG"] --> V{"Valid and passes<br/>virus scan?"}
+    V -->|No| X["Rejected"]
+    V -->|Yes| Dup{"Same file already in<br/>this organization?"}
+    Dup -->|Yes| Re["New case reuses<br/>the existing document"]
+    Dup -->|No| I["Inspect: one job per page"]
+    I --> T["Read embedded text"]
+    T --> N{"Needs OCR?"}
+    N -->|Yes| O["Tesseract OCR"]
+    N -->|No| Un["Understand page:<br/>extract and verify facts"]
+    O --> Un
+    Un --> Fin["Finalize after<br/>all pages finish"]
+    Fin --> Fl{"Any warning flags?"}
+    Fl -->|No| Rd["ready"]
+    Fl -->|Yes| RR["review_required"]
 ```
 
-1. **Ingest.** PDF, PNG or JPEG, up to 20 MB and 80 pages by default. Files are scanned for malware and encrypted PDFs are rejected.
-2. **Extract.** Embedded text is read directly; scans go through Tesseract OCR with weighted confidence and rotated-page coordinates.
-3. **Ground.** Each fact (issuer, request, reference, amount, date) is checked against the exact page text. Numbers and dates get strict checks, and ambiguity is flagged rather than guessed.
-4. **Retrieve.** Permission-filtered BM25 over full pages and approved source snapshots, with optional embeddings, rank fusion and cross-encoder reranking. Without an embedding model, search explicitly runs lexical-only.
-5. **Explain (optional AI).** A structured-output model drafts insights. A separate verification pass must confirm support for each claim; anything unsupported is withheld.
-6. **Review.** Context collection, quoted deadlines, action checklists, Q&A and an institution-assigned professional reviewer.
+- **Limits:** 20 MB and 80 pages by default. Encrypted PDFs are rejected. Virus scanning needs `NS_SCANNER_HOST`.
+- **OCR is a fallback,** used only for pages whose embedded text is not enough.
+- **Flags** include a missing, ambiguous or conflicting deadline, weak OCR and running without AI.
+
+### 2. How a fact earns its place
+
+```mermaid
+flowchart TD
+    P["Page text"] --> R["Rule-based extraction<br/>(always runs)"]
+    P --> K{"AI configured?"}
+    K -->|Yes| M["Model proposes facts"]
+    M --> C{"Quote and values match<br/>the text sent to the model?"}
+    C -->|No| Rej["Rejected and flagged"]
+    C -->|Yes| Keep["Fact stored with<br/>page and quote"]
+    R --> Keep
+    K -->|No| Only["Flag: extracts only"]
+```
+
+The model can only **propose**. Numbers and dates get strict checks, and a relative deadline is never turned into a calculated date.
+
+### 3. How a question is answered
+
+```mermaid
+flowchart TD
+    Q["Your question"] --> S["Search pages and<br/>approved sources"]
+    S --> D{"Direct answer from<br/>extracted facts?"}
+    D -->|Yes| Ans["Return it"]
+    D -->|No| AI{"AI draft available?"}
+    AI -->|No| Ex["Extractive fallback"]
+    AI -->|Yes| Q1{"Every quote found?"}
+    Q1 -->|No| Ex
+    Q1 -->|Yes| Q2{"Second verification<br/>pass supports it?"}
+    Q2 -->|No| Ex
+    Q2 -->|Yes| Ok["Sourced explanation"]
+```
+
+An AI answer must pass **two gates**: a literal quote check, then an independent verification call. If either fails, you get the fallback instead.
 
 **Knowledge sources.** Official-host pages are ingested as snapshots (URL, digest, fetch time). A qualified reviewer must approve each one, with effective dates, before the AI may cite it. Unapproved, stale or superseded sources cannot back a legal-source claim, and no statute is ever seeded from model memory.
 
@@ -170,17 +208,30 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    UI[Browser UI] <--> API[FastAPI service]
-    API <--> DB[(PostgreSQL 17)]
-    API --> OBJ[(Object storage)]
-    API --> AV[ClamAV]
-    W[Worker pools: extract, ocr, ai, mail, maintenance] <--> DB
-    W --> OBJ
-    W --> LLM[Optional AI provider]
-    W --> SMTP[SMTP]
+    subgraph Client
+        UI["Browser UI"]
+    end
+    subgraph App
+        API["FastAPI service"]
+        W["Workers: extract, ocr,<br/>ai, mail, maintenance"]
+    end
+    subgraph Data
+        DB[("PostgreSQL 17<br/>data and job queue")]
+        OBJ[("Object storage<br/>local or S3")]
+    end
+    UI <--> API
+    API <--> DB
+    API <--> OBJ
+    API --> AV["ClamAV"]
+    W <--> DB
+    W <--> OBJ
+    W --> LLM["AI provider (optional)"]
+    W --> SMTP["SMTP"]
 ```
 
-For scale, the Compose files run each worker pool as a separate container.
+The API accepts requests and queues slow work in PostgreSQL, so no separate message broker is needed. For scale, the Compose files run each worker pool as its own container.
+
+Job retries, leases and the data model are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Configuration
 

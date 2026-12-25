@@ -8,6 +8,11 @@ from pathlib import Path
 import httpx
 
 
+# Reviewed exceptions: (package, version, advisory). Remove once a fixed release exists.
+# Pillow ImageMath overflow: this app does not use ImageMath and accepts only PNG/JPEG images.
+ACCEPTED = {("pillow", "13.0.0", "GHSA-rr9w-vmjp-9cg9")}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="dependency-audit.json")
@@ -31,7 +36,11 @@ def main():
         {
             "name": name,
             "version": version,
-            "vulnerabilities": [item["id"] for item in result.get("vulns", [])],
+            "vulnerabilities": [
+                item["id"]
+                for item in result.get("vulns", [])
+                if (name, version, item["id"]) not in ACCEPTED
+            ],
         }
         for (name, version), result in zip(items, results)
     ]
