@@ -12,9 +12,10 @@ An English-only evidence workspace that turns messy notices into traceable facts
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Configuration](#configuration) · [API](#api) · [Operations](#operations-and-admin-cli) · [Status](#honest-status)
+[Quick start](#quick-start) · [Features](#features) · [How it works](#how-it-works) · [Configuration](#configuration) · [API](#api) · [Operations](#operations-and-admin-cli) · [Status](#honest-status)
 
 </div>
 
@@ -38,6 +39,104 @@ It does not replace legal judgment. It makes review faster and auditable, so the
 | Legal sources         | Recalled from model memory  | Only approved, versioned snapshots with effective dates                             |
 | Traceability          | Hard to check               | Highlighted on the page image, word by word                                         |
 | Operations            | Demo-grade                  | Durable queues, retries, dead letters, budgets, audit trail                         |
+
+## Quick start
+
+**Prerequisite:** Docker Engine or Docker Desktop with Linux containers.
+
+```bash
+git clone https://github.com/saloni1230-png/Notice-Clarity.git
+cd Notice-Clarity
+
+sh start.sh                                                   # Linux / macOS
+powershell -ExecutionPolicy Bypass -File .\start.ps1          # Windows
+```
+
+The script copies `.env.example` to `.env` if needed and runs `docker compose up --build -d`. No AI key is needed to try it.
+
+| Service                               | URL                    |
+| ------------------------------------- | ---------------------- |
+| App                                   | http://localhost:65030 |
+| Mailpit (optional email-flow testing) | http://localhost:8025  |
+
+1. Register with an email and a password of **12+ characters**. The default `.env` skips email verification.
+2. Upload a PDF, PNG or JPEG, or use the synthetic example in the UI.
+3. Open a case to explore the evidence viewer, context, actions and Q&A.
+
+> **First run:** ClamAV must finish downloading signatures before uploads work. Watch with `docker compose logs -f clamav`.
+
+> **Note:** the Docker build and run path has not yet been verified on a clean Linux CI host (see [Honest status](#honest-status)). If something fails, please open an issue.
+
+### Enable structured AI
+
+Edit the untracked `.env`, then run `docker compose up -d`:
+
+```bash
+NS_AI_API_KEY=your-provider-key
+NS_AI_MODEL=your-tested-structured-output-capable-model
+NS_AI_STRONG_MODEL=                 # optional stronger model
+NS_AI_PRICE_INPUT_PER_MILLION=      # real maximum USD per million input tokens
+NS_AI_PRICE_OUTPUT_PER_MILLION=     # real maximum USD per million output tokens
+NS_EMBEDDING_MODEL=                 # optional, enables hybrid retrieval
+```
+
+Prices are never defaulted; take them from your provider. Budget reservations are conservative and are not refunded on timeout. Assess provider privacy, retention and model quality before processing real notices.
+
+<details>
+<summary><b>Run without Docker</b></summary>
+
+The app is then served at http://localhost:8000.
+
+Requires Python 3.12+, PostgreSQL 17 and Tesseract 5 with `eng` language data.
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock -r requirements-dev.lock
+.venv/bin/python -m pip install --no-deps -e .
+
+export NS_DATABASE_URL=postgresql+psycopg://notice:notice@localhost:5432/notice
+export NS_LOCAL_STORAGE=./.runtime/objects
+export NS_REQUIRE_EMAIL_VERIFICATION=false
+export NS_SMTP_HOST=localhost NS_SMTP_PORT=1025   # needs a local mail catcher for emails
+export NS_SCANNER_HOST=                            # no virus scan: synthetic files only
+
+alembic upgrade head
+python scripts/dev.py     # API plus workers; development only
+```
+
+**Windows (PowerShell):**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.lock -r requirements-dev.lock
+python -m pip install --no-deps -e .
+
+$env:NS_DATABASE_URL="postgresql+psycopg://notice:notice@localhost:5432/notice"
+$env:NS_REQUIRE_EMAIL_VERIFICATION="false"
+
+alembic upgrade head
+python scripts/dev.py
+```
+
+</details>
+
+<details>
+<summary><b>Deploy as a single web service</b></summary>
+
+Set `NS_EMBEDDED_WORKER=true` and start with `python -m notice.serve --migrate`. The API then processes jobs itself, one at a time. Cloud settings and free-tier limits are described in [`SINGLE_SERVICE.txt`](SINGLE_SERVICE.txt).
+
+</details>
+
+## Features
+
+- **Evidence viewer:** page rendering behind authorization (the browser never receives the original PDF) with approximate word-level highlights
+- **Durable engine:** five independent worker pools (`extract`, `ocr`, `ai`, `mail`, `maintenance`) using `SKIP LOCKED` queues, heartbeats, lease fencing, retries and dead letters, with per-chunk checkpoints
+- **AI guardrails:** off by default, OpenAI-compatible provider, tokenizer-based budgets, and per-organization daily token, cost and concurrency limits
+- **Security:** Argon2id passwords, email verification, session revocation, CSRF and origin protection, encrypted tokens and mail outbox, tenant-scoped deduplication, organization roles and an audit log
+- **Hardened containers:** read-only filesystem, `cap_drop: ALL`, `no-new-privileges`, memory and CPU limits
+- **Storage:** local volume in development; private S3 with SSE-KMS in production. Startup refuses to run if core production controls are missing.
+- **Observability:** liveness and readiness probes, Prometheus metrics and alert rules
 
 ## How it works
 
@@ -67,16 +166,6 @@ flowchart LR
 
 **Knowledge sources.** Official-host pages are ingested as snapshots (URL, digest, fetch time). A qualified reviewer must approve each one, with effective dates, before the AI may cite it. Unapproved, stale or superseded sources cannot back a legal-source claim, and no statute is ever seeded from model memory.
 
-## Highlights
-
-- **Evidence viewer:** page rendering behind authorization (the browser never receives the original PDF) with approximate word-level highlights
-- **Durable engine:** five independent worker pools (`extract`, `ocr`, `ai`, `mail`, `maintenance`) using `SKIP LOCKED` queues, heartbeats, lease fencing, retries and dead letters, with per-chunk checkpoints
-- **AI guardrails:** off by default, OpenAI-compatible provider, tokenizer-based budgets, and per-organization daily token, cost and concurrency limits
-- **Security:** Argon2id passwords, email verification, session revocation, CSRF and origin protection, encrypted tokens and mail outbox, tenant-scoped deduplication, organization roles and an audit log
-- **Hardened containers:** read-only filesystem, `cap_drop: ALL`, `no-new-privileges`, memory and CPU limits
-- **Storage:** local volume in development; private S3 with SSE-KMS in production. Startup refuses to run if core production controls are missing.
-- **Observability:** liveness and readiness probes, Prometheus metrics and alert rules
-
 ## Architecture
 
 ```mermaid
@@ -91,74 +180,12 @@ flowchart TB
     W --> SMTP[SMTP]
 ```
 
-For small deployments, set `NS_EMBEDDED_WORKER=true` and run everything as a single web service with `python -m notice.serve --migrate` (see `SINGLE_SERVICE.txt`). For scale, run the worker pools as separate containers, as the Compose files do.
-
-## Quick start
-
-**Prerequisite:** Docker Engine or Docker Desktop with Linux containers.
-
-```bash
-git clone https://github.com/saloni1230-png/Notice-Clarity.git
-cd Notice-Clarity
-
-sh start.sh                                                   # Linux / macOS
-powershell -ExecutionPolicy Bypass -File .\start.ps1          # Windows
-```
-
-The script copies `.env.example` to `.env` if needed and runs `docker compose up --build -d`.
-
-| Service                               | URL                    |
-| ------------------------------------- | ---------------------- |
-| App                                   | http://localhost:65030 |
-| Mailpit (optional email-flow testing) | http://localhost:8025  |
-
-1. Register with an email and a password of **12+ characters**. Development mode skips email verification.
-2. Upload a PDF, PNG or JPEG, or use the synthetic example in the UI.
-3. Open a case to explore the evidence viewer, context, actions and Q&A.
-
-> **First run:** ClamAV must finish downloading signatures before uploads work. Watch with `docker compose logs -f clamav`.
-
-> **Note:** the Docker build and run path has not yet been verified on a clean Linux CI host (see [Honest status](#honest-status)). If something fails, please open an issue.
-
-### Enable structured AI
-
-Edit the untracked `.env`, then run `docker compose up -d`:
-
-```bash
-NS_AI_API_KEY=your-provider-key
-NS_AI_MODEL=your-tested-structured-output-capable-model
-NS_AI_STRONG_MODEL=                 # optional stronger model
-NS_AI_PRICE_INPUT_PER_MILLION=      # real maximum USD per million input tokens
-NS_AI_PRICE_OUTPUT_PER_MILLION=     # real maximum USD per million output tokens
-NS_EMBEDDING_MODEL=                 # optional, enables hybrid retrieval
-```
-
-Prices are never defaulted; take them from your provider. Budget reservations are conservative and are not refunded on timeout. Assess provider privacy, retention and model quality before processing real notices.
-
-<details>
-<summary><b>Run without Docker</b></summary>
-
-Requires Python 3.12+, PostgreSQL 17 and Tesseract 5 with `eng` language data.
-
-```bash
-python -m venv .venv
-.venv/bin/python -m pip install -r requirements.lock -r requirements-dev.lock
-.venv/bin/python -m pip install --no-deps -e .
-
-export NS_DATABASE_URL=postgresql+psycopg://notice:notice@localhost:5432/notice
-export NS_LOCAL_STORAGE=./.runtime/objects
-export NS_SMTP_HOST=localhost NS_SMTP_PORT=1025
-export NS_SCANNER_HOST=localhost
-
-alembic upgrade head
-python scripts/dev.py     # API plus workers; development only
-```
-
-On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`.
-
-</details>
+For scale, the Compose files run each worker pool as a separate container.
 
 ## Configuration
+
+<details>
+<summary><b>Environment variables</b></summary>
 
 All settings are environment variables with the `NS_` prefix (see `notice/config.py` and `.env.example`). Common ones:
 
@@ -179,9 +206,14 @@ All settings are environment variables with the `NS_` prefix (see `notice/config
 | `NS_SMTP_HOST` / `NS_SMTP_PORT`                 | `mailpit` / `1025`      | Mail relay                                                             |
 | `NS_METRICS_TOKEN`                              | empty                   | Protects `/metrics`                                                    |
 
+</details>
+
 ## API
 
-The OpenAPI schema is served at `/api/openapi.json` outside production (there is no Swagger UI; it is disabled in the app and the schema is turned off in production).
+<details>
+<summary><b>Endpoint reference</b></summary>
+
+The OpenAPI schema is served at `/api/openapi.json` outside production (Swagger UI is disabled).
 
 | Area            | Endpoints                                                                                                       |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -190,10 +222,13 @@ The OpenAPI schema is served at `/api/openapi.json` outside production (there is
 | Cases           | `GET, POST /api/cases` · `GET, DELETE /api/cases/{id}` · `POST …/reprocess` · `GET …/export`                    |
 | Evidence        | `GET …/pages/{n}` · `GET …/pages/{n}/image` · `PATCH …/context`                                                 |
 | Q&A and actions | `POST …/questions` · `POST, PATCH …/actions` · `POST …/review`                                                  |
+| Profile         | `GET /api/me` · `DELETE /api/auth/sessions/{id}`                                                                |
 | Sources         | `GET /api/sources`                                                                                              |
 | Organization    | `GET, POST, DELETE /api/org/members` · `GET /api/org/audit`                                                     |
 
 Long-running work (upload, reprocess, questions, deletion) returns `202 Accepted` and is completed by the workers.
+
+</details>
 
 ## Operations and admin CLI
 
@@ -216,6 +251,9 @@ The starter source manifest is a portal and procedure discovery list, **not a le
 Production uses `ops/compose.production.yaml` with a Caddy TLS proxy, managed PostgreSQL, private S3/KMS, authenticated SMTP and a private ClamAV. Alert rules are in `ops/prometheus-alerts.yaml`; the full runbook (deploy, restore, retention, failure handling) is [`operations.txt`](operations.txt).
 
 ## Project structure
+
+<details>
+<summary><b>Folder layout</b></summary>
 
 ```text
 Notice-Clarity/
@@ -243,6 +281,8 @@ Notice-Clarity/
 ├── operations.txt          # Runbooks
 └── verification.json       # Implemented / tested / pending status
 ```
+
+</details>
 
 ## Testing
 
